@@ -6,10 +6,14 @@ Assistant. The add-on also serves the web clients, a skin page, and an optional
 Cloudflare tunnel.
 
 - Paper server + plugins
-- Node web proxy: `/play`, `/play262`, `/play18`, `/skins`, `/mc`
+- Node web proxy: `/play`, `/play262`, `/play18`, `/skins`, `/admin`, `/mc`
+- Password-protected admin console over local RCON
 - Cloudflare quick tunnel, named tunnel, or no tunnel
 - World and configs persist in `/data` across add-on updates
 - Optional world import from `/share/eaglercraft/`
+
+See [`eaglercraft_server/CHANGELOG.md`](eaglercraft_server/CHANGELOG.md) for the
+release history.
 
 ## Requirements
 
