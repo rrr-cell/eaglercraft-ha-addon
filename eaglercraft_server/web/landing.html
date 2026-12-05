@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blockbox Multiplayer — Eaglercraft</title>
+<style>
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:#121820; color:#e8edf2;
+         font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; }
+  .card { width:min(620px,92vw); background:#1d242e; border:4px solid #0a0d11; box-shadow:inset 0 0 0 2px #35404e,0 14px 40px #0009; padding:28px 30px 32px; }
+  h1 { margin:0 0 4px; font-size:30px; letter-spacing:2px; color:#7ed957; text-shadow:2px 2px #1d4d15; }
+  .sub { margin:0 0 24px; color:#91a0b1; font-size:13px; }
+  h2 { font-size:12px; letter-spacing:2px; color:#7ed957; margin:22px 0 8px; }
+  p, li { color:#c6d0dc; line-height:1.6; font-size:14px; }
+  ol { padding-left:22px; margin:8px 0; }
+  code { display:block; background:#0e1217; border:2px solid #0a0d11; box-shadow:inset 0 0 0 1px #3b4654;
+         padding:12px; color:#b9e6a3; font:13px "Courier New",monospace; word-break:break-all; margin:8px 0; }
+  .btn { display:inline-block; margin-top:18px; padding:13px 24px; background:#5fbf3f; color:#10240a;
+         border:3px solid #0a0d11; box-shadow:inset -4px -4px #0003,0 5px 0 #2f6a20; font-weight:800;
+         letter-spacing:1px; text-decoration:none; cursor:pointer; }
+  .btn:active { transform:translateY(3px); box-shadow:inset -4px -4px #0003,0 2px 0 #2f6a20; }
+  .small { color:#8593a3; font-size:12px; margin-top:18px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>BLOCKBOX MULTIPLAYER</h1>
+    <p class="sub">Eaglercraft 1.12.2 client → Minecraft 1.16.5 server. No account needed.</p>
+
+    <h2>HOW TO JOIN</h2>
+    <ol>
+      <li>Open the game on <b>both devices</b>.</li>
+      <li>Click <b>Multiplayer</b> → <b>Add server</b>.</li>
+      <li>Name it anything, and paste the address below.</li>
+      <li>Click <b>Done</b>, select the server, and click <b>Join Server</b>.</li>
+    </ol>
+
+    <h2>SERVER ADDRESS</h2>
+    <code id="addr">wss://isolation-digit-defendant-basement.trycloudflare.com/mc</code>
+
+    <a class="btn" href="/play">▶ LAUNCH GAME (1.12.2)</a>
+    <p class="small">Alternative clients: <a href="/play262">26.2 (zeus)</a> · <a href="/play18">old 1.8.8</a></p>
+    <p class="small"><a href="/skins">Custom skins →</a></p>
+    <p class="small">Both players join the same world. The host must keep the server running (it's already running here). Keyboard + mouse required. If the URL changes, update the address above.</p>
+  </div>
+</body>
+</html>

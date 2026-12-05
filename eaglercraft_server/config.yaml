@@ -1,0 +1,47 @@
+name: Eaglercraft Server
+version: "0.1.0"
+slug: eaglercraft_server
+description: Paper 1.17.1 + EaglercraftXServer with web client proxy and optional Cloudflare tunnel
+url: https://github.com/rrr-cell/eaglercraft-ha-addon
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+init: false
+timeout: 60
+backup: cold
+watchdog: http://[HOST]:[PORT:8793]/health
+map:
+  - share:rw
+webui: http://[HOST]:[PORT:8793]
+ports:
+  25565/tcp: 25565
+  8793/tcp: 8793
+ports_description:
+  25565/tcp: Minecraft server (LAN / direct clients, optional)
+  8793/tcp: Eaglercraft web client and WebSocket proxy
+options:
+  eula: true
+  memory: 1024
+  max_players: 10
+  view_distance: 5
+  simulation_distance: 4
+  rcon_password: blockbox
+  tunnel_mode: quick
+  cloudflare_token: ""
+  cloudflare_hostname: ""
+  public_url: ""
+  import_world: false
+schema:
+  eula: bool
+  memory: int(512,2048)
+  max_players: int(1,50)
+  view_distance: int(2,16)
+  simulation_distance: int(2,16)
+  rcon_password: password
+  tunnel_mode: list(quick|named|none)
+  cloudflare_token: password?
+  cloudflare_hostname: str?
+  public_url: str?
+  import_world: bool
