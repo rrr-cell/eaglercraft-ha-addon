@@ -69,6 +69,7 @@ add-on will not install.
 | `view_distance` | `5` | Chunk view distance. Lower is lighter. |
 | `simulation_distance` | `4` | Chunk simulation distance. |
 | `rcon_password` | `blockbox` | RCON password, internal only. |
+| `admin_password` | empty | Password for the web admin console. Empty means use `rcon_password`. |
 | `tunnel_mode` | `quick` | `quick`, `named`, or `none`. |
 | `cloudflare_token` | empty | Tunnel token for `named` mode. |
 | `cloudflare_hostname` | empty | Public hostname for `named` mode, e.g. `mc.example.com`. |
@@ -80,6 +81,21 @@ add-on will not install.
 The add-on writes `server.properties`, `ops.json`, plugin configs, and the world
 into `/data/server`. Jars come from the image and are replaced on update;
 existing configs and world data are left alone.
+
+## Admin console
+
+The add-on serves a password-protected console at `/admin` (also linked from
+the landing page) that runs commands through the server's local RCON. It works
+from anywhere through the tunnel, or on the LAN at
+`http://homeassistant.local:8793/admin`.
+
+- Username: `admin`
+- Password: `admin_password`, or `rcon_password` when it is empty
+- Run any server command: `list`, `tps`, `op <player>`, `say hello`, `whitelist add <player>`, …
+- The console never exposes the RCON port; commands are sent inside the add-on.
+
+Set a strong `admin_password` because `/admin` is reachable from the internet
+when a tunnel is enabled.
 
 ## Tunnel modes
 

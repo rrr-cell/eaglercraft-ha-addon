@@ -26,6 +26,7 @@ MAX_PLAYERS=$(opt max_players);  MAX_PLAYERS=${MAX_PLAYERS:-10}
 VIEW_DISTANCE=$(opt view_distance);          VIEW_DISTANCE=${VIEW_DISTANCE:-5}
 SIMULATION_DISTANCE=$(opt simulation_distance); SIMULATION_DISTANCE=${SIMULATION_DISTANCE:-4}
 RCON_PASSWORD=$(opt rcon_password);          RCON_PASSWORD=${RCON_PASSWORD:-blockbox}
+ADMIN_PASSWORD=$(opt admin_password);        ADMIN_PASSWORD=${ADMIN_PASSWORD:-$RCON_PASSWORD}
 TUNNEL_MODE=$(opt tunnel_mode);  TUNNEL_MODE=${TUNNEL_MODE:-quick}
 CF_TOKEN=$(opt cloudflare_token)
 CF_HOST=$(opt cloudflare_hostname)
@@ -209,7 +210,9 @@ supervise server java -Xms256M "-Xmx${MEMORY}M" -XX:+UseG1GC -XX:MaxGCPauseMilli
   -Dcom.mojang.eula.agree=true -jar paper-1.17.1.jar nogui
 
 supervise proxy env PORT=8793 WEB_BASE="$WEB" ADDRESS_FILE="$ADDR" \
-  PUBLIC_ADDRESS="$(cat "$ADDR" 2>/dev/null || true)" node "$APP/proxy.js"
+  PUBLIC_ADDRESS="$(cat "$ADDR" 2>/dev/null || true)" \
+  ADMIN_PASSWORD="$ADMIN_PASSWORD" RCON_HOST=127.0.0.1 RCON_PORT=25575 \
+  RCON_PASSWORD="$RCON_PASSWORD" node "$APP/proxy.js"
 
 run_tunnel &
 TUNNEL_PID=$!

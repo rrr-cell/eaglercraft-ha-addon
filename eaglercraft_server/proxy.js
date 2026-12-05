@@ -1,6 +1,8 @@
 // Serves the Eaglercraft clients and proxies their WebSocket traffic to the
 // local Paper/EaglerXServer listener, so both work through one HTTPS tunnel.
 const http = require("http");
+const net = require("net");
+const crypto = require("crypto");
 const fs = require("fs");
 const zlib = require("zlib");
 const WebSocket = require("ws");
@@ -10,6 +12,10 @@ const UPSTREAM = process.env.UPSTREAM || "ws://127.0.0.1:25565/";
 const BASE = process.env.WEB_BASE || "/opt/eaglercraft/web";
 const ADDRESS_FILE = process.env.ADDRESS_FILE || "/data/address.txt";
 const PUBLIC_ADDRESS = process.env.PUBLIC_ADDRESS || "";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const RCON_HOST = process.env.RCON_HOST || "127.0.0.1";
+const RCON_PORT = Number(process.env.RCON_PORT || 25575);
+const RCON_PASSWORD = process.env.RCON_PASSWORD || "";
 
 const CLIENTS = {
   "/play": BASE + "/client-1.12.2.html",
@@ -80,8 +86,297 @@ function sendFile(req, res, path, type) {
   res.end(body);
 }
 
+// --- Admin console -----------------------------------------------------------
+
+function adminHeaders(extra) {
+  return Object.assign(
+    {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+    },
+    extra || {}
+  );
+}
+
+function safeEqual(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  if (left.length !== right.length) return false;
+  return crypto.timingSafeEqual(left, right);
+}
+
+function requireAdmin(req, res) {
+  if (!ADMIN_PASSWORD) {
+    res.writeHead(404, adminHeaders({ "Content-Type": "text/plain; charset=utf-8" }));
+    res.end("not found\n");
+    return false;
+  }
+  const match = /^Basic\s+(.+)$/i.exec(req.headers.authorization || "");
+  if (match) {
+    try {
+      const decoded = Buffer.from(match[1], "base64").toString("utf8");
+      const split = decoded.indexOf(":");
+      const user = split >= 0 ? decoded.slice(0, split) : "";
+      const pass = split >= 0 ? decoded.slice(split + 1) : "";
+      if (user === "admin" && safeEqual(pass, ADMIN_PASSWORD)) return true;
+    } catch {}
+  }
+  res.writeHead(
+    401,
+    adminHeaders({
+      "WWW-Authenticate": 'Basic realm="Minecraft admin", charset="UTF-8"',
+      "Content-Type": "text/plain; charset=utf-8",
+    })
+  );
+  setTimeout(() => res.end("Authentication required\n"), 600);
+  return false;
+}
+
+function rconPacket(id, type, body) {
+  const payload = Buffer.from(body, "utf8");
+  const buf = Buffer.alloc(14 + payload.length);
+  buf.writeInt32LE(10 + payload.length, 0);
+  buf.writeInt32LE(id, 4);
+  buf.writeInt32LE(type, 8);
+  payload.copy(buf, 12);
+  buf.writeInt16LE(0, 12 + payload.length);
+  return buf;
+}
+
+function rconExec(command) {
+  return new Promise((resolve, reject) => {
+    if (!RCON_PASSWORD) {
+      reject(new Error("RCON password is not configured"));
+      return;
+    }
+
+    const socket = net.createConnection({ host: RCON_HOST, port: RCON_PORT });
+    socket.setNoDelay(true);
+
+    let buffer = Buffer.alloc(0);
+    let output = "";
+    let authed = false;
+    let finished = false;
+    let idle = null;
+    const overall = setTimeout(() => finish(new Error("RCON timeout")), 6000);
+
+    function finish(err, text) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(overall);
+      if (idle) clearTimeout(idle);
+      socket.destroy();
+      if (err) reject(err);
+      else resolve(text || "");
+    }
+
+    function armIdle() {
+      if (idle) clearTimeout(idle);
+      idle = setTimeout(() => finish(null, output), 500);
+    }
+
+    socket.on("connect", () => socket.write(rconPacket(1, 3, RCON_PASSWORD)));
+
+    socket.on("data", (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length >= 4) {
+        const len = buffer.readInt32LE(0);
+        if (buffer.length < 4 + len) break;
+        const packet = buffer.subarray(4, 4 + len);
+        buffer = buffer.subarray(4 + len);
+        const id = packet.readInt32LE(0);
+        const type = packet.readInt32LE(4);
+        const body = packet.subarray(8, packet.length - 2).toString("utf8");
+
+        if (type === 2) {
+          if (id === -1) {
+            finish(new Error("RCON authentication failed"));
+            return;
+          }
+          authed = true;
+          socket.write(rconPacket(2, 2, command));
+        } else if (type === 0 && authed) {
+          output += body;
+          if (output.length > 65536) {
+            finish(null, output.slice(0, 65536) + "\n... output truncated");
+            return;
+          }
+          if (!body) {
+            finish(null, output);
+            return;
+          }
+          armIdle();
+        }
+      }
+    });
+
+    socket.on("error", (err) => finish(err));
+    socket.on("close", () => finish(null, output));
+  });
+}
+
+const ADMIN_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minecraft Admin Console</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column;
+         background: #0d1117; color: #e6edf3;
+         font: 15px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  header { display: flex; align-items: baseline; gap: 12px; padding: 12px 16px;
+           border-bottom: 1px solid #30363d; background: #161b22; }
+  h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: .2px; }
+  #status { margin-left: auto; color: #8b949e; font-size: 12px; }
+  main { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 12px 16px; gap: 10px; }
+  #out { flex: 1; margin: 0; overflow: auto; white-space: pre-wrap; word-break: break-word;
+         background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 12px; }
+  #out .cmd { color: #79c0ff; }
+  #out .err { color: #ff7b72; }
+  #out .sys { color: #8b949e; }
+  form { display: flex; align-items: center; gap: 8px; background: #161b22;
+         border: 1px solid #30363d; border-radius: 8px; padding: 8px 12px; }
+  .prompt { color: #3fb950; font-weight: 700; }
+  input { flex: 1; background: transparent; border: 0; outline: 0; color: #e6edf3;
+          font: inherit; padding: 4px 0; }
+  small { color: #8b949e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Minecraft Admin Console</h1>
+  <span id="status">ready</span>
+</header>
+<main>
+  <pre id="out"></pre>
+  <form id="f">
+    <span class="prompt">&gt;</span>
+    <input id="cmd" autocomplete="off" spellcheck="false" autofocus placeholder="list, tps, op &lt;player&gt;, say hello ...">
+    <small>Enter to run</small>
+  </form>
+</main>
+<script>
+(function () {
+  var out = document.getElementById('out');
+  var cmd = document.getElementById('cmd');
+  var status = document.getElementById('status');
+  var history = [];
+  var at = -1;
+
+  function append(text, cls) {
+    var span = document.createElement('span');
+    if (cls) span.className = cls;
+    span.textContent = text + '\\n';
+    out.appendChild(span);
+    out.scrollTop = out.scrollHeight;
+  }
+
+  function send() {
+    var value = cmd.value.trim();
+    if (!value) return;
+    history.push(value);
+    at = history.length;
+    cmd.value = '';
+    append('> ' + value, 'cmd');
+    status.textContent = 'running...';
+    fetch('/admin/command', {
+      method: 'POST',
+      headers: { 'X-Admin-Console': '1' },
+      body: value
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        if (!r.ok) throw new Error(t || ('HTTP ' + r.status));
+        return t;
+      });
+    }).then(function (t) {
+      append(t || '(no output)', 'out');
+      status.textContent = 'ready';
+    }).catch(function (e) {
+      append('error: ' + e.message, 'err');
+      status.textContent = 'error';
+    });
+  }
+
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    send();
+  });
+
+  cmd.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowUp') {
+      if (at > 0) { at--; cmd.value = history[at]; }
+      e.preventDefault();
+    } else if (e.key === 'ArrowDown') {
+      if (at < history.length - 1) { at++; cmd.value = history[at]; }
+      else { at = history.length; cmd.value = ''; }
+      e.preventDefault();
+    }
+  });
+
+  append('Connected to RCON. Type "list" or "help".', 'sys');
+})();
+</script>
+</body>
+</html>`;
+
 const server = http.createServer((req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
+
+  if (path === "/admin" || path === "/admin/") {
+    if (!requireAdmin(req, res)) return;
+    res.writeHead(200, adminHeaders({ "Content-Type": "text/html; charset=utf-8" }));
+    res.end(ADMIN_HTML);
+    return;
+  }
+
+  if (path === "/admin/command") {
+    if (!requireAdmin(req, res)) return;
+    if (req.method !== "POST") {
+      res.writeHead(405, adminHeaders({ "Content-Type": "text/plain; charset=utf-8", "Allow": "POST" }));
+      res.end("method not allowed\n");
+      return;
+    }
+    if (req.headers["x-admin-console"] !== "1") {
+      res.writeHead(403, adminHeaders({ "Content-Type": "text/plain; charset=utf-8" }));
+      res.end("forbidden\n");
+      return;
+    }
+
+    let body = "";
+    let tooBig = false;
+    req.on("data", (chunk) => {
+      body += chunk;
+      if (body.length > 4096) {
+        tooBig = true;
+        req.destroy();
+      }
+    });
+    req.on("end", () => {
+      if (tooBig) return;
+      const command = body.replace(/[\r\n]+/g, " ").trim();
+      if (!command) {
+        res.writeHead(400, adminHeaders({ "Content-Type": "text/plain; charset=utf-8" }));
+        res.end("empty command\n");
+        return;
+      }
+      rconExec(command)
+        .then((output) => {
+          res.writeHead(200, adminHeaders({ "Content-Type": "text/plain; charset=utf-8" }));
+          res.end(output || "(no output)\n");
+        })
+        .catch((err) => {
+          res.writeHead(502, adminHeaders({ "Content-Type": "text/plain; charset=utf-8" }));
+          res.end("RCON error: " + err.message + "\n");
+        });
+    });
+    req.on("error", () => {});
+    return;
+  }
+
   if (path === "/health") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     res.end("ok");

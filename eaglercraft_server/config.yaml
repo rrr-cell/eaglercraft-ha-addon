@@ -1,5 +1,5 @@
 name: Eaglercraft Server
-version: "0.1.1"
+version: "0.1.2"
 slug: eaglercraft_server
 description: Paper 1.17.1 + EaglercraftXServer with web client proxy and optional Cloudflare tunnel
 url: https://github.com/rrr-cell/eaglercraft-ha-addon
@@ -28,6 +28,7 @@ options:
   view_distance: 5
   simulation_distance: 4
   rcon_password: blockbox
+  admin_password: ""
   tunnel_mode: quick
   cloudflare_token: ""
   cloudflare_hostname: ""
@@ -42,6 +43,7 @@ schema:
   view_distance: int(2,16)
   simulation_distance: int(2,16)
   rcon_password: password
+  admin_password: password?
   tunnel_mode: list(quick|named|none)
   cloudflare_token: password?
   cloudflare_hostname: str?
