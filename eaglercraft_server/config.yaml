@@ -1,5 +1,5 @@
 name: Eaglercraft Server
-version: "0.1.0"
+version: "0.1.1"
 slug: eaglercraft_server
 description: Paper 1.17.1 + EaglercraftXServer with web client proxy and optional Cloudflare tunnel
 url: https://github.com/rrr-cell/eaglercraft-ha-addon
@@ -32,6 +32,8 @@ options:
   cloudflare_token: ""
   cloudflare_hostname: ""
   public_url: ""
+  worker_update_url: "https://blockbox.blockboxmc.workers.dev/update"
+  worker_update_secret: ""
   import_world: false
 schema:
   eula: bool
@@ -44,4 +46,6 @@ schema:
   cloudflare_token: password?
   cloudflare_hostname: str?
   public_url: str?
+  worker_update_url: str?
+  worker_update_secret: password?
   import_world: bool

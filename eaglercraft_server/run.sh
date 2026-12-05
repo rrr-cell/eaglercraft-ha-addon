@@ -30,6 +30,8 @@ TUNNEL_MODE=$(opt tunnel_mode);  TUNNEL_MODE=${TUNNEL_MODE:-quick}
 CF_TOKEN=$(opt cloudflare_token)
 CF_HOST=$(opt cloudflare_hostname)
 PUBLIC_URL=$(opt public_url)
+WORKER_UPDATE_URL=$(opt worker_update_url)
+WORKER_UPDATE_SECRET=$(opt worker_update_secret)
 IMPORT_WORLD=$(opt import_world); IMPORT_WORLD=${IMPORT_WORLD:-false}
 
 if [ "$EULA" != "true" ]; then
@@ -123,6 +125,27 @@ supervise() {
   PIDS+=($!)
 }
 
+push_worker() {
+  local host="$1"
+  if [ -z "$WORKER_UPDATE_URL" ] || [ -z "$WORKER_UPDATE_SECRET" ]; then
+    return 0
+  fi
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if curl -fsS --max-time 20 -X POST "$WORKER_UPDATE_URL" \
+        -H "Authorization: Bearer $WORKER_UPDATE_SECRET" \
+        -H 'Content-Type: application/json' \
+        --data "{\"host\":\"$host\"}" >> "$LOG/tunnel.log" 2>&1; then
+      echo "[tunnel] updated stable URL: ${WORKER_UPDATE_URL%/update}"
+      return 0
+    fi
+    echo "[tunnel] stable URL update attempt $attempt failed; retrying"
+    sleep 5 &
+    wait $!
+  done
+  echo "[tunnel] could not update stable URL; will retry on next tunnel start"
+}
+
 run_tunnel() {
   trap 'if [ -n "${CF_PID:-}" ]; then kill -TERM "$CF_PID" 2>/dev/null; wait "$CF_PID" 2>/dev/null; fi; exit 0' TERM INT
 
@@ -158,6 +181,7 @@ run_tunnel() {
       if [ -n "$url" ]; then
         printf 'wss://%s/mc\n' "${url#https://}" > "$ADDR"
         echo "[tunnel] public address: wss://${url#https://}/mc"
+        push_worker "${url#https://}"
       else
         echo "[tunnel] no URL yet; see $LOG/tunnel.log"
       fi

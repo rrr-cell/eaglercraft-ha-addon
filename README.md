@@ -73,6 +73,8 @@ add-on will not install.
 | `cloudflare_token` | empty | Tunnel token for `named` mode. |
 | `cloudflare_hostname` | empty | Public hostname for `named` mode, e.g. `mc.example.com`. |
 | `public_url` | empty | Override the displayed address, e.g. `wss://mc.example.com/mc`. |
+| `worker_update_url` | `https://blockbox.blockboxmc.workers.dev/update` | Stable Worker endpoint that receives the current quick-tunnel host. |
+| `worker_update_secret` | empty | Shared secret for `worker_update_url`. Required to enable the update push. |
 | `import_world` | `false` | Import `/share/eaglercraft/world*` on first start. |
 
 The add-on writes `server.properties`, `ops.json`, plugin configs, and the world
@@ -86,6 +88,17 @@ existing configs and world data are left alone.
 Starts a `trycloudflare.com` tunnel. Free and needs no account, but **the URL
 changes every restart**. The landing page updates automatically, but players
 must use the new address after a restart.
+
+#### Stable workers.dev address for quick mode
+
+If `worker_update_secret` is set, the add-on pushes the current quick-tunnel
+hostname to the companion Cloudflare Worker at `worker_update_url` every time it
+starts a new tunnel. The Worker stores it in KV and redirects the stable URL
+(e.g. `https://blockbox.blockboxmc.workers.dev`) to the live tunnel, and
+`/address` returns the current `wss://…/mc` address.
+
+Set the same secret in the Worker (`wrangler secret put UPDATE_SECRET`) and in
+this add-on option. The Worker only accepts `*.trycloudflare.com` hostnames.
 
 ### named (recommended)
 
