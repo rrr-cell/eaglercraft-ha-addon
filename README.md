@@ -159,3 +159,19 @@ backups if that is too large, and back up `/data/server/world*` separately.
   in the world, so they survive migration.
 - Java and Bedrock are different; this add-on is Java/Eaglercraft only.
 - HA restarts and add-on updates disconnect players.
+
+## Troubleshooting
+
+- **Add-on refuses to install / "image not supported":** HA OS is 32-bit. Run
+  `uname -m`; it must report `aarch64`, not `armv7l`.
+- **First start is slow:** Paperclip downloads the vanilla 1.17.1 jar and
+  libraries on first boot (a few minutes). Later starts are much faster.
+- **Netty native transport errors on the Pi:** add
+  `use-native-transport=false` to `/data/server/server.properties` and restart.
+- **Tunnel URL changes every restart:** that is quick-tunnel behavior. Move to
+  `named` mode for a stable hostname.
+- **Out of memory / lag:** lower `memory` is not the fix; reduce
+  `view_distance` and `simulation_distance`, stop other add-ons, and use an SSD.
+- **Port 25565 already in use:** stop the old server or remove the `25565/tcp`
+  mapping; the tunnel only needs `8793`.
+
