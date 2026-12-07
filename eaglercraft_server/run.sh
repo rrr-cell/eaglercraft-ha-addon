@@ -212,7 +212,7 @@ supervise server java -Xms256M "-Xmx${MEMORY}M" -XX:+UseG1GC -XX:MaxGCPauseMilli
 supervise proxy env PORT=8793 WEB_BASE="$WEB" ADDRESS_FILE="$ADDR" \
   PUBLIC_ADDRESS="$(cat "$ADDR" 2>/dev/null || true)" \
   ADMIN_PASSWORD="$ADMIN_PASSWORD" RCON_HOST=127.0.0.1 RCON_PORT=25575 \
-  RCON_PASSWORD="$RCON_PASSWORD" node "$APP/proxy.js"
+  RCON_PASSWORD="$RCON_PASSWORD" LOG_FILE="$LOG/server.log" node "$APP/proxy.js"
 
 run_tunnel &
 TUNNEL_PID=$!

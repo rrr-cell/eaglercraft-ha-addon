@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.3
+
+### Added
+
+- **Live server log** in `/admin` (tails the Paper log), so you can see in-game
+  chat and server events in real time.
+- **Chat mode** in the admin console: messages are sent as `say [Console] ...`,
+  so you can talk to players without using raw server commands.
+- `/admin/log` endpoint (password-protected) for streaming log updates to the
+  console UI.
+
+### Changed
+
+- The admin console now shows a Command/Chat mode selector and a “Follow live
+  log” toggle.
+- Console command execution still uses RCON; chat uses RCON `say` with a
+  `[Console]` prefix.
+
 ## 0.1.2
 
 ### Added

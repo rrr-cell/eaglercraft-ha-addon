@@ -16,6 +16,7 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const RCON_HOST = process.env.RCON_HOST || "127.0.0.1";
 const RCON_PORT = Number(process.env.RCON_PORT || 25575);
 const RCON_PASSWORD = process.env.RCON_PASSWORD || "";
+const LOG_FILE = process.env.LOG_FILE || "/data/logs/server.log";
 
 const CLIENTS = {
   "/play": BASE + "/client-1.12.2.html",
@@ -144,6 +145,42 @@ function rconPacket(id, type, body) {
   return buf;
 }
 
+
+function readLog(after) {
+  const maxBytes = 64 * 1024;
+  let stat;
+  let logPath = LOG_FILE;
+  try {
+    stat = fs.statSync(logPath);
+  } catch (err) {
+    try {
+      logPath = "/data/server/logs/latest.log";
+      stat = fs.statSync(logPath);
+    } catch (err2) {
+      return { text: "", next: 0, reset: true };
+    }
+  }
+  const size = stat.size;
+  let start = Number(after);
+  if (!Number.isFinite(start) || start < 0 || start > size) {
+    start = Math.max(0, size - maxBytes);
+  }
+  if (size - start > maxBytes) start = size - maxBytes;
+  const fd = fs.openSync(logPath, "r");
+  try {
+    const len = size - start;
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, start);
+    let text = buf.toString("utf8");
+    if (start > 0) {
+      const nl = text.indexOf("\n");
+      if (nl >= 0) text = text.slice(nl + 1);
+    }
+    return { text: text, next: size, reset: false };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
 function rconExec(command) {
   return new Promise((resolve, reject) => {
     if (!RCON_PASSWORD) {
@@ -238,6 +275,12 @@ const ADMIN_HTML = `<!doctype html>
   #out .cmd { color: #79c0ff; }
   #out .err { color: #ff7b72; }
   #out .sys { color: #8b949e; }
+  #out .log { color: #c9d1d9; }
+  #out .chat { color: #7ee787; }
+  .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: #8b949e; font-size: 13px; }
+  .toolbar select { background: #161b22; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 4px 8px; font: inherit; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; }
+  #hint { margin-left: auto; }
   form { display: flex; align-items: center; gap: 8px; background: #161b22;
          border: 1px solid #30363d; border-radius: 8px; padding: 8px 12px; }
   .prompt { color: #3fb950; font-weight: 700; }
@@ -252,11 +295,21 @@ const ADMIN_HTML = `<!doctype html>
   <span id="status">ready</span>
 </header>
 <main>
+  <div class="toolbar">
+    <label>Mode
+      <select id="mode">
+        <option value="command">Command</option>
+        <option value="chat">Chat</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="follow" checked> Follow live log</label>
+    <small id="hint">Commands run as server console. Chat sends “say [Console] …”.</small>
+  </div>
   <pre id="out"></pre>
   <form id="f">
-    <span class="prompt">&gt;</span>
+    <span class="prompt" id="prompt">&gt;</span>
     <input id="cmd" autocomplete="off" spellcheck="false" autofocus placeholder="list, tps, op &lt;player&gt;, say hello ...">
-    <small>Enter to run</small>
+    <small>Enter</small>
   </form>
 </main>
 <script>
@@ -264,37 +317,90 @@ const ADMIN_HTML = `<!doctype html>
   var out = document.getElementById('out');
   var cmd = document.getElementById('cmd');
   var status = document.getElementById('status');
+  var mode = document.getElementById('mode');
+  var follow = document.getElementById('follow');
+  var prompt = document.getElementById('prompt');
   var history = [];
   var at = -1;
+  var logPos = 0;
+  var pulling = false;
+  var dropped = 0;
+  var maxLines = 2000;
+
+  function trim() {
+    while (out.children.length > maxLines) out.removeChild(out.firstChild);
+  }
 
   function append(text, cls) {
     var span = document.createElement('span');
     if (cls) span.className = cls;
-    span.textContent = text + '\\n';
+    span.textContent = text + '\n';
     out.appendChild(span);
+    trim();
     out.scrollTop = out.scrollHeight;
+  }
+
+  function appendLog(text) {
+    if (!text) return;
+    var lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+    if (lines.length && lines[lines.length - 1] === '') lines.pop();
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var chat = /<[^>]+>\s/.test(line) || /\[Server\]/.test(line) || /\bissued server command:/.test(line);
+      var warn = /WARN|ERROR|Exception/.test(line);
+      append(line, chat ? 'chat' : (warn ? 'err' : 'log'));
+    }
+  }
+
+  function pullLog() {
+    if (pulling) return;
+    pulling = true;
+    fetch('/admin/log?after=' + encodeURIComponent(String(logPos)), {
+      headers: { 'X-Admin-Console': '1' }
+    }).then(function (r) {
+      if (!r.ok) throw new Error('log HTTP ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      if (j.reset) logPos = 0;
+      if (j.text) appendLog(j.text);
+      if (typeof j.next === 'number') logPos = j.next;
+      if (dropped) { status.textContent = 'ready'; dropped = 0; }
+    }).catch(function (e) {
+      dropped++;
+      if (dropped === 1 || dropped % 10 === 0) status.textContent = 'log reconnecting...';
+    }).then(function () { pulling = false; });
+  }
+
+  function setMode() {
+    var chat = mode.value === 'chat';
+    prompt.textContent = chat ? '#' : '>';
+    cmd.placeholder = chat ? 'Type a message to send as [Console]...' : 'list, tps, op <player>, say hello ...';
   }
 
   function send() {
     var value = cmd.value.trim();
     if (!value) return;
+    var chat = mode.value === 'chat';
     history.push(value);
     at = history.length;
     cmd.value = '';
-    append('> ' + value, 'cmd');
-    status.textContent = 'running...';
-    fetch('/admin/command', {
-      method: 'POST',
-      headers: { 'X-Admin-Console': '1' },
-      body: value
-    }).then(function (r) {
+    append((chat ? '# ' : '> ') + value, 'cmd');
+    status.textContent = chat ? 'sending...' : 'running...';
+    var headers = { 'X-Admin-Console': '1' };
+    if (chat) headers['X-Admin-Chat'] = '1';
+    fetch('/admin/command', { method: 'POST', headers: headers, body: value }).then(function (r) {
       return r.text().then(function (t) {
         if (!r.ok) throw new Error(t || ('HTTP ' + r.status));
         return t;
       });
     }).then(function (t) {
-      append(t || '(no output)', 'out');
+      if (chat) {
+        if (t && t.trim() && t.trim() !== '(no output)') append(t, 'out');
+      } else {
+        append(t || '(no output)', 'out');
+      }
       status.textContent = 'ready';
+      setTimeout(pullLog, 250);
     }).catch(function (e) {
       append('error: ' + e.message, 'err');
       status.textContent = 'error';
@@ -317,7 +423,13 @@ const ADMIN_HTML = `<!doctype html>
     }
   });
 
-  append('Connected to RCON. Type "list" or "help".', 'sys');
+  mode.addEventListener('change', setMode);
+  follow.addEventListener('change', function () { if (follow.checked) pullLog(); });
+
+  setMode();
+  append('Connected. Live server log follows; switch to Chat to send messages as [Console].', 'sys');
+  pullLog();
+  setInterval(function () { if (follow.checked) pullLog(); }, 1500);
 })();
 </script>
 </body>
@@ -330,6 +442,25 @@ const server = http.createServer((req, res) => {
     if (!requireAdmin(req, res)) return;
     res.writeHead(200, adminHeaders({ "Content-Type": "text/html; charset=utf-8" }));
     res.end(ADMIN_HTML);
+    return;
+  }
+
+  if (path === "/admin/log") {
+    if (!requireAdmin(req, res)) return;
+    if (req.method !== "GET") {
+      res.writeHead(405, adminHeaders({ "Content-Type": "text/plain; charset=utf-8", "Allow": "GET" }));
+      res.end("method not allowed\n");
+      return;
+    }
+    const after = new URL(req.url, "http://localhost").searchParams.get("after") || "0";
+    try {
+      const result = readLog(after);
+      res.writeHead(200, adminHeaders({ "Content-Type": "application/json; charset=utf-8" }));
+      res.end(JSON.stringify(result));
+    } catch (err) {
+      res.writeHead(500, adminHeaders({ "Content-Type": "text/plain; charset=utf-8" }));
+      res.end("log error: " + err.message + "\n");
+    }
     return;
   }
 
@@ -357,7 +488,11 @@ const server = http.createServer((req, res) => {
     });
     req.on("end", () => {
       if (tooBig) return;
-      const command = body.replace(/[\r\n]+/g, " ").trim();
+      let command = body.replace(/[\r\n]+/g, " ").trim();
+      const asChat = req.headers["x-admin-chat"] === "1";
+      if (asChat && command) {
+        command = 'say [Console] ' + command;
+      }
       if (!command) {
         res.writeHead(400, adminHeaders({ "Content-Type": "text/plain; charset=utf-8" }));
         res.end("empty command\n");

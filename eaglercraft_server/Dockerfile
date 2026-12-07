@@ -22,6 +22,7 @@ RUN set -eux; \
 COPY server /opt/eaglercraft/server
 COPY web /opt/eaglercraft/web
 COPY proxy.js /opt/eaglercraft/proxy.js
+COPY CHANGELOG.md /opt/eaglercraft/CHANGELOG.md
 COPY node_modules /opt/eaglercraft/node_modules
 COPY run.sh /run.sh
 

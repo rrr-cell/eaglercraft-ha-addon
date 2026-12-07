@@ -89,13 +89,18 @@ existing configs and world data are left alone.
 ## Admin console
 
 The add-on serves a password-protected console at `/admin` (also linked from
-the landing page) that runs commands through the server's local RCON. It works
-from anywhere through the tunnel, or on the LAN at
-`http://homeassistant.local:8793/admin`.
+the landing page) that runs commands through the server's local RCON and also
+tails the live server log. It works from anywhere through the tunnel, or on the
+LAN at `http://homeassistant.local:8793/admin`.
 
 - Username: `admin`
 - Password: `admin_password`, or `rcon_password` when it is empty
-- Run any server command: `list`, `tps`, `op <player>`, `say hello`, `whitelist add <player>`, …
+- **Command mode:** run any server command (`list`, `tps`, `op <player>`,
+  `whitelist add <player>`, `time set day`, …)
+- **Chat mode:** send a message to players as `[Console]` (uses `say` under the
+  hood), so you can chat without typing a raw command.
+- **Live log:** shows the Paper server log in real time, including player chat
+  and joins/leaves.
 - The console never exposes the RCON port; commands are sent inside the add-on.
 
 Set a strong `admin_password` because `/admin` is reachable from the internet
