@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.4
+
+### Changed
+
+- Reverted the admin console to the original command-only version.
+
+### Removed
+
+- Live server log view and the `/admin/log` endpoint.
+- Chat mode and the Command/Chat mode selector.
+
 ## 0.1.3
 
 ### Added
