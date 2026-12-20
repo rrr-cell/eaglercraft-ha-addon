@@ -4,13 +4,6 @@ ice_servers_no_passwd:
 - 'stun:stun2.l.google.com:19302'
 - 'stun:stun3.l.google.com:19302'
 - 'stun:stun4.l.google.com:19302'
-ice_servers_passwd:
-- url: 'turn:openrelay.metered.ca:80'
-  username: 'openrelayproject'
-  password: 'openrelayproject'
-- url: 'turn:openrelay.metered.ca:443'
-  username: 'openrelayproject'
-  password: 'openrelayproject'
-- url: 'turn:openrelay.metered.ca:443?transport=tcp'
-  username: 'openrelayproject'
-  password: 'openrelayproject'
+# The public openrelay.metered.ca TURN relay is no longer available. P2P voice
+# works with these Google STUN servers; add your own TURN here if you need one.
+ice_servers_passwd: []

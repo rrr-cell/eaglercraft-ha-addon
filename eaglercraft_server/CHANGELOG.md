@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.5
+
+### Added
+
+- EaglercraftX voice service enabled by default (STUN only; the retired
+  `openrelay.metered.ca` TURN entries were removed).
+
+### Fixed
+
+- EaglercraftX voice and skin settings now ship from the add-on image and are
+  refreshed into `/data` on every start, so version updates take effect without
+  deleting persistent data.
+- Custom Eagler skin rendering: updated ViaVersion, ViaBackwards, ViaRewind, and
+  ViaRewind-Legacy-Support to releases that no longer conflict with the
+  `isEaglerPlayer` GameProfile property used for Eagler-to-Eagler skins.
+
 ## 0.1.4
 
 ### Changed

@@ -56,6 +56,15 @@ if [ -d "$SRC/plugins" ]; then
   done < <(find "$SRC/plugins" -mindepth 1 -maxdepth 1 ! -name '*.jar' -print0)
 fi
 
+# Voice and skin settings ship with the add-on image. Overwrite only these two
+# files on every start so an updated version takes effect in an existing /data.
+if [ -d "$SRC/plugins/EaglercraftXServer" ]; then
+  mkdir -p "$SRV/plugins/EaglercraftXServer"
+  for f in settings.yml ice_servers.yml; do
+    cp -f "$SRC/plugins/EaglercraftXServer/$f" "$SRV/plugins/EaglercraftXServer/$f"
+  done
+fi
+
 set_prop() {
   local key="$1" value="$2" file="$SRV/server.properties"
   if grep -q "^${key}=" "$file"; then
