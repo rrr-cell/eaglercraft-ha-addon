@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6
+
+### Added
+
+- Offline singleplayer download on the landing page for the self-contained
+  1.12.2 client HTML (all assets embedded; no internet needed once saved).
+
 ## 0.1.5
 
 ### Added
