@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.7
+
+### Changed
+
+- Offline singleplayer downloads now include both the 1.12.2 and 26.2 clients;
+  both are self-contained HTML files (26.2 embeds its assets/sounds payloads
+  inline). The old 1.8.8 client remains multiplayer-only.
+
 ## 0.1.6
 
 ### Added
